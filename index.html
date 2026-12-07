@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agenda da Sala 3 - Videochamada</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f141c);--ink:light-dark(#14213d,#e8edf5);--mut:light-dark(#5b6678,#9aa6b8);--line:light-dark(#e3e7ee,#243042);--soft:light-dark(#f4f6fa,#161e2a);--reu:light-dark(#b86e00,#f0a93a);--reub:light-dark(#fff3df,#3a2a10);--vid:light-dark(#2449c9,#7c9bff);--vidb:light-dark(#e7edff,#18264d);--bad:light-dark(#c0362c,#ff7a6e)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--vid);outline-offset:2px}
+[hidden]{display:none!important}
+.top{padding:24px max(4vw,16px) 12px;display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0;font-weight:800}
+.sub{color:var(--mut);margin:6px 0 0;font-size:15px}
+.now{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:var(--soft);font-weight:600}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--mut);flex:none}
+.now.free .dot{background:#1f9d55}.now.busy .dot{background:var(--bad)}
+.who{font-size:14px;color:var(--mut);display:flex;gap:10px;align-items:center}
+.who b{color:var(--ink)}
+.badge{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--ink);color:var(--bg)}
+.link{background:none;border:0;color:var(--vid);font-weight:600;padding:8px 4px;min-height:44px}
+.bar{padding:0 max(4vw,16px) 12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn:disabled{opacity:.6;cursor:default}
+.wk{font-weight:600;margin:0 6px;white-space:nowrap}
+.leg{display:flex;gap:14px;margin-left:auto;font-size:14px;color:var(--mut);flex-wrap:wrap}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.days{display:none;gap:6px;padding:0 max(4vw,16px) 10px;overflow-x:auto}
+.days button{flex:none;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600;font-size:14px}
+.days button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.msg{margin:0 max(4vw,16px) 10px;padding:10px 14px;border-radius:10px;background:var(--soft);color:var(--mut);font-size:14px}
+.msg:empty{display:none}
+.wrap{padding:0 max(4vw,16px) 40px}
+.grid{display:grid;grid-template-columns:56px repeat(6,minmax(0,1fr));border:1px solid var(--line);border-radius:14px;overflow:hidden;position:relative}
+.hd{position:sticky;top:0;z-index:3;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 6px;text-align:center;font-weight:600;font-size:14px}
+.hd small{display:block;color:var(--mut);font-weight:500}
+.hd.td{color:var(--vid)}
+.tcol{grid-column:1;border-right:1px solid var(--line)}
+.tl{height:32px;font-size:12px;color:var(--mut);text-align:right;padding:0 8px;transform:translateY(-8px);white-space:nowrap}
+.col{position:relative;border-right:1px solid var(--line)}
+.col:last-child{border-right:0}
+.slot{height:32px;border-top:1px solid var(--line);display:block;width:100%;background:none;border-left:0;border-right:0;border-bottom:0;padding:0}
+.slot.h{border-top-style:dashed}
+.slot:hover{background:var(--soft)}
+.slot.past{background:repeating-linear-gradient(135deg,transparent 0 6px,var(--soft) 6px 7px);cursor:default}
+.ev{position:absolute;left:4px;right:4px;border-radius:8px;padding:4px 8px;font-size:13px;line-height:1.3;overflow:hidden;text-align:left;border:0;border-left:4px solid;z-index:2}
+.ev b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev span{color:var(--mut);white-space:nowrap}
+.ev.reuniao{background:var(--reub);border-color:var(--reu)}
+.ev.video{background:var(--vidb);border-color:var(--vid)}
+.nowline{position:absolute;left:0;right:0;height:2px;background:var(--bad);z-index:2;pointer-events:none}
+@media(max-width:760px){.grid{grid-template-columns:52px minmax(0,1fr)}.grid .col:not(.on),.grid .hd.dh:not(.on){display:none}.days{display:flex}}
+/* login */
+.login{min-height:100vh;display:grid;place-items:center;padding:24px}
+.lbox{width:min(420px,100%);display:grid;gap:14px}
+.lbox h1{font-size:34px}
+.lbox p{margin:0;color:var(--mut)}
+dialog{border:0;border-radius:16px;padding:0;width:min(440px,calc(100vw - 24px));background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(10,15,25,.45)}
+.dlg{padding:22px}
+.dlg h2{margin:0 0 14px;font-size:22px;line-height:1.15}
+.f{display:grid;gap:12px}
+label{display:grid;gap:4px;font-size:14px;font-weight:600}
+input,select{min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg label{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px;font-weight:500;cursor:pointer}
+.seg input{min-height:0;width:18px;height:18px}
+.err{color:var(--bad);font-size:14px;margin:0;min-height:1em}
+.acts{display:flex;gap:10px;justify-content:flex-end;margin-top:6px;flex-wrap:wrap}
+.det p{margin:4px 0}
+.det .k{color:var(--mut);font-size:14px}
+.btn.del{color:var(--bad);margin-right:auto}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<section class="login" id="telaLogin" hidden>
+  <form class="lbox" id="fLogin" novalidate>
+    <h1>Agenda da Sala 3 - Videochamada</h1>
+    <p>Entre com seu nome e senha. No primeiro acesso, a senha que você digitar fica salva como a sua.</p>
+    <label>Nome<input id="lNome" autocomplete="username" maxlength="40" placeholder="Ex.: Nathan Silva"></label>
+    <label>Senha<input id="lSenha" type="password" autocomplete="current-password" placeholder="Mínimo 6 caracteres"></label>
+    <p class="err" id="lErr"></p>
+    <button class="btn pri" id="lBtn">Entrar</button>
+  </form>
+</section>
+
+<!-- APP -->
+<div id="telaApp" hidden>
+<header class="top">
+  <div>
+    <h1>Agenda da Sala 3 - Videochamada</h1>
+    <p class="sub">Clique num horário livre para bloquear. Informe o cliente, o gerente e o corretor.</p>
+  </div>
+  <div style="display:grid;gap:8px;justify-items:end">
+    <div class="who"><span>Logado como <b id="whoNome"></b></span><span class="badge" id="whoAdm" hidden>Admin</span><button class="link" id="sair">Sair</button></div>
+    <div class="now" id="now"><span class="dot"></span><span id="nowTxt">Carregando agenda…</span></div>
+  </div>
+</header>
+<div class="bar">
+  <button class="btn" id="prev" aria-label="Semana anterior">←</button>
+  <button class="btn" id="today">Hoje</button>
+  <button class="btn" id="next" aria-label="Próxima semana">→</button>
+  <span class="wk" id="wk"></span>
+  <button class="btn pri" id="novo">+ Bloquear horário</button>
+  
+</div>
+<nav class="days" id="days" aria-label="Dias da semana"></nav>
+<p class="msg" id="msg" role="status"></p>
+<main class="wrap"><div class="grid" id="grid"></div></main>
+</div>
+
+<dialog id="dlgNovo"><form class="dlg" id="fNovo" novalidate>
+  <h2>Bloquear horário</h2>
+  <div class="f">
+    <label>Data<input type="date" id="fData"></label>
+    <div class="row2">
+      <label>Início<select id="fIni"></select></label>
+      <label>Fim<select id="fFim"></select></label>
+    </div>
+    <label>Cliente ou assunto<input id="fTit" maxlength="80" placeholder="Ex.: Cliente Ana — Linn Vila Mariana"></label>
+    <div class="row2">
+      <label>Gerente<select id="fGer"><option value="">Selecione</option><option value="Dorival">Dorival</option><option value="Torres">Torres</option></select></label>
+      <label>Corretor<input id="fCor" maxlength="60" placeholder="Nome do corretor"></label>
+    </div>
+    <p class="err" id="fErr"></p>
+  </div>
+  <div class="acts"><button type="button" class="btn" id="cancNovo">Cancelar</button><button class="btn pri" id="salvar">Bloquear</button></div>
+</form></dialog>
+
+<dialog id="dlgDet"><div class="dlg det">
+  <h2 id="dTit"></h2>
+  <p hidden><span id="dTipo"></span></p>
+  <p><span class="k">Quando: </span><span id="dQuando"></span></p>
+  <p><span class="k">Gerente: </span><span id="dGer"></span></p>
+  <p><span class="k">Corretor: </span><span id="dCor"></span></p>
+  <p><span class="k">Bloqueado por: </span><span id="dBy"></span></p>
+  <p class="err" id="dErr"></p>
+  <div class="acts"><button class="btn del" id="dDel">Liberar horário</button><button class="btn" id="dFechar">Fechar</button></div>
+</div></dialog>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { firebaseConfig, ADMIN_NOME, DOMINIO } from "./config.js";
+
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+
+const H0=8*60,H1=20*60,STEP=30,SLOT=32;
+const DN=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const hm=m=>`${pad(Math.floor(m/60))}:${pad(m%60)}`;
+const nowMin=()=>{const n=new Date();return n.getHours()*60+n.getMinutes()};
+const monday=d=>{const x=new Date(d);x.setDate(x.getDate()-((x.getDay()+6)%7));x.setHours(0,0,0,0);return x};
+// nome -> e-mail interno (ninguém precisa digitar e-mail)
+const slug=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'.').replace(/^\.+|\.+$/g,'');
+const emailDe=nome=>`${slug(nome)}@${DOMINIO}`;
+const ADMIN_EMAIL=emailDe(ADMIN_NOME);
+
+let user=null,isAdm=false,items=[],unsub=null,cur=null;
+let wk0=monday(new Date()),dayIdx=Math.min((new Date().getDay()+6)%7,5);
+const msg=t=>{$('msg').textContent=t||''};
+
+/* ---------- LOGIN ---------- */
+$('fLogin').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const nome=$('lNome').value.trim().replace(/\s+/g,' '),senha=$('lSenha').value;
+  $('lErr').textContent='';
+  if(slug(nome).length<2){$('lErr').textContent='Digite seu nome.';return}
+  if(senha.length<6){$('lErr').textContent='A senha precisa ter pelo menos 6 caracteres.';return}
+  $('lBtn').disabled=true;
+  const email=emailDe(nome);
+  try{
+    await signInWithEmailAndPassword(auth,email,senha);
+  }catch(err){
+    if(err.code==='auth/invalid-credential'||err.code==='auth/user-not-found'){
+      // primeiro acesso: cria a conta com essa senha
+      try{
+        const c=await createUserWithEmailAndPassword(auth,email,senha);
+        await updateProfile(c.user,{displayName:nome});
+      }catch(e2){
+        $('lErr').textContent=e2.code==='auth/email-already-in-use'?'Senha incorreta para esse nome.':'Não foi possível entrar. Tente de novo.';
+      }
+    }else if(err.code==='auth/wrong-password'){$('lErr').textContent='Senha incorreta para esse nome.'}
+    else if(err.code==='auth/too-many-requests'){$('lErr').textContent='Muitas tentativas. Aguarde alguns minutos.'}
+    else $('lErr').textContent='Não foi possível entrar. Verifique a conexão.';
+  }finally{$('lBtn').disabled=false}
+});
+$('sair').onclick=()=>signOut(auth);
+
+onAuthStateChanged(auth,u=>{
+  user=u;
+  if(unsub){unsub();unsub=null}
+  if(!u){$('telaApp').hidden=true;$('telaLogin').hidden=false;return}
+  isAdm=u.email===ADMIN_EMAIL;
+  $('whoNome').textContent=u.displayName||u.email.split('@')[0];
+  $('whoAdm').hidden=!isAdm;
+  $('telaLogin').hidden=true;$('telaApp').hidden=false;
+  const desde=iso(new Date(Date.now()-60*864e5));
+  unsub=onSnapshot(query(collection(db,'reservas'),where('date','>=',desde)),snap=>{
+    items=snap.docs.map(d=>{const x=d.data();return{id:d.id,date:String(x.date||''),ini:+x.ini||0,fim:+x.fim||0,tipo:x.tipo==='video'?'video':'reuniao',titulo:String(x.titulo||''),gerente:String(x.gerente||''),corretor:String(x.corretor||''),by:String(x.by||''),byName:String(x.byName||'')}}).filter(i=>i.fim>i.ini);
+    msg('');render();
+  },()=>msg('Não foi possível carregar a agenda. Recarregue a página.'));
+  render();
+});
+
+/* ---------- AGENDA ---------- */
+function days(){return Array.from({length:6},(_,i)=>{const d=new Date(wk0);d.setDate(d.getDate()+i);return d})}
+function render(){
+  const ds=days(),today=iso(new Date()),rows=(H1-H0)/STEP;
+  $('wk').textContent=`${pad(ds[0].getDate())}/${pad(ds[0].getMonth()+1)} a ${pad(ds[5].getDate())}/${pad(ds[5].getMonth()+1)}`;
+  $('days').innerHTML=ds.map((d,i)=>`<button aria-pressed="${i===dayIdx}" data-i="${i}">${DN[d.getDay()]} ${pad(d.getDate())}</button>`).join('');
+  let h=`<div class="hd" style="grid-column:1"></div>`;
+  ds.forEach((d,i)=>{h+=`<div class="hd dh ${iso(d)===today?'td':''} ${i===dayIdx?'on':''}">${DN[d.getDay()]}<small>${pad(d.getDate())}/${pad(d.getMonth()+1)}</small></div>`});
+  h+=`<div class="tcol">${Array.from({length:rows},(_,r)=>`<div class="tl">${r%2===0&&r>0?hm(H0+r*STEP):''}</div>`).join('')}</div>`;
+  ds.forEach((d,i)=>{
+    const s=iso(d),past=s<today;
+    h+=`<div class="col ${i===dayIdx?'on':''}" data-d="${s}">`;
+    for(let r=0;r<rows;r++){const m=H0+r*STEP,p=past||(s===today&&m+STEP<=nowMin());h+=`<button class="slot ${r%2?'h':''} ${p?'past':''}" data-m="${m}" ${p?'tabindex="-1" aria-hidden="true"':`aria-label="Bloquear ${DN[d.getDay()]} ${hm(m)}"`}></button>`}
+    h+=`</div>`;
+  });
+  $('grid').innerHTML=h;
+  const cols={};$('grid').querySelectorAll('.col').forEach(c=>cols[c.dataset.d]=c);
+  items.forEach(it=>{
+    const c=cols[it.date];if(!c)return;
+    const a=Math.max(it.ini,H0),b=Math.min(it.fim,H1);if(b<=a)return;
+    const el=document.createElement('button');
+    el.className='ev '+it.tipo;
+    el.style.top=((a-H0)/STEP*SLOT+2)+'px';el.style.height=((b-a)/STEP*SLOT-4)+'px';
+    const t=document.createElement('b');t.textContent=it.titulo||'(sem assunto)';
+    const sp=document.createElement('span');sp.textContent=`${hm(it.ini)}–${hm(it.fim)} · ${[it.corretor,it.gerente].filter(Boolean).join(' / ')}`;
+    el.append(t,sp);el.dataset.id=it.id;c.appendChild(el);
+  });
+  const tc=cols[today],nm=nowMin();
+  if(tc&&nm>=H0&&nm<=H1){const l=document.createElement('div');l.className='nowline';l.style.top=((nm-H0)/STEP*SLOT)+'px';tc.appendChild(l)}
+  const live=items.find(i=>i.date===today&&i.ini<=nm&&i.fim>nm);
+  const nx=items.filter(i=>i.date===today&&i.ini>nm).sort((a,b)=>a.ini-b.ini)[0];
+  $('now').className='now '+(live?'busy':'free');
+  $('nowTxt').textContent=live?`Sala ocupada até ${hm(live.fim)}`:nx?`Sala livre agora · próximo às ${hm(nx.ini)}`:'Sala livre agora';
+}
+function fillTimes(ini){
+  const o=[];for(let m=H0;m<H1;m+=STEP)o.push(`<option value="${m}">${hm(m)}</option>`);
+  $('fIni').innerHTML=o.join('');$('fIni').value=String(ini);fillFim(ini+60);
+}
+function fillFim(sel){
+  const ini=+$('fIni').value,o=[];for(let m=ini+STEP;m<=H1;m+=STEP)o.push(`<option value="${m}">${hm(m)}</option>`);
+  $('fFim').innerHTML=o.join('');$('fFim').value=String(Math.min(Math.max(sel,ini+STEP),H1));
+}
+function openNovo(date,ini){
+  $('fData').value=date;fillTimes(ini);$('fTit').value='';$('fErr').textContent='';
+  try{const r=JSON.parse(localStorage.getItem('agendaPessoa')||'{}');if(r.g)$('fGer').value=r.g;if(r.c)$('fCor').value=r.c}catch(e){}
+  $('dlgNovo').showModal();$('fTit').focus();
+}
+const conflict=(date,ini,fim)=>items.find(i=>i.date===date&&i.ini<fim&&i.fim>ini);
+
+$('grid').addEventListener('click',e=>{
+  const ev=e.target.closest('.ev');
+  if(ev){const it=items.find(i=>i.id===ev.dataset.id);if(it)openDet(it);return}
+  const s=e.target.closest('.slot');if(!s||s.classList.contains('past'))return;
+  openNovo(s.parentElement.dataset.d,+s.dataset.m);
+});
+$('days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;dayIdx=+b.dataset.i;render()});
+$('prev').onclick=()=>{wk0.setDate(wk0.getDate()-7);render()};
+$('next').onclick=()=>{wk0.setDate(wk0.getDate()+7);render()};
+$('today').onclick=()=>{wk0=monday(new Date());dayIdx=Math.min((new Date().getDay()+6)%7,5);render()};
+$('novo').onclick=()=>{const d=days()[dayIdx],t=iso(new Date());const base=iso(d)===t?Math.max(H0,Math.ceil(nowMin()/STEP)*STEP):H0;openNovo(iso(d)<t?t:iso(d),Math.min(base,H1-STEP))};
+$('fIni').onchange=()=>fillFim(+$('fFim').value);
+$('cancNovo').onclick=()=>$('dlgNovo').close();
+
+$('fNovo').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const tipo='video',date=$('fData').value,ini=+$('fIni').value,fim=+$('fFim').value;
+  const titulo=$('fTit').value.trim(),gerente=$('fGer').value,corretor=$('fCor').value.trim();
+  if(!date||!titulo||!gerente){$('fErr').textContent='Preencha data, cliente/assunto e selecione o gerente.';return}
+  if(!corretor){$('fErr').textContent='Escreva o nome do corretor.';return}
+  if(date<iso(new Date())){$('fErr').textContent='Não dá para bloquear uma data que já passou.';return}
+  const c=conflict(date,ini,fim);
+  if(c){$('fErr').textContent=`Horário indisponível: ${c.titulo} das ${hm(c.ini)} às ${hm(c.fim)}.`;return}
+  $('salvar').disabled=true;
+  try{
+    await addDoc(collection(db,'reservas'),{date,ini,fim,tipo,titulo,gerente,corretor,by:user.uid,byName:user.displayName||'',criado:new Date().toISOString()});
+    try{localStorage.setItem('agendaPessoa',JSON.stringify({g:gerente,c:corretor}))}catch(e){}
+    $('dlgNovo').close();
+  }catch(err){$('fErr').textContent='Não foi possível salvar. Tente de novo.'}
+  finally{$('salvar').disabled=false}
+});
+
+function openDet(it){
+  cur=it;const d=parse(it.date);
+  $('dTit').textContent=it.titulo||'(sem assunto)';
+  $('dTipo').textContent=it.tipo==='video'?'Videochamada':'Reunião (recepção)';
+  $('dQuando').textContent=`${DN[d.getDay()]} ${pad(d.getDate())}/${pad(d.getMonth()+1)}, ${hm(it.ini)} às ${hm(it.fim)}`;
+  $('dGer').textContent=it.gerente||'—';$('dCor').textContent=it.corretor||'—';$('dBy').textContent=it.byName||'—';
+  $('dErr').textContent='';
+  $('dDel').hidden=!(isAdm||it.by===user.uid);
+  $('dlgDet').showModal();
+}
+$('dFechar').onclick=()=>$('dlgDet').close();
+$('dDel').onclick=async()=>{
+  if(!cur)return;
+  if($('dDel').dataset.sure!=='1'){$('dDel').dataset.sure='1';$('dDel').textContent='Confirmar liberação';return}
+  try{await deleteDoc(doc(db,'reservas',cur.id));$('dlgDet').close()}
+  catch(e){$('dErr').textContent='Você só pode liberar horários que você mesmo bloqueou.'}
+};
+$('dlgDet').addEventListener('close',()=>{$('dDel').dataset.sure='';$('dDel').textContent='Liberar horário'});
+setInterval(()=>{if(user)render()},60000);
+</script>
+</body>
+</html>
