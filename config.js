@@ -15,3 +15,11 @@ export const ADMIN_NOME = "Felipe Capuano";
 
 // Domínio interno usado para transformar nome em login. Não precisa existir.
 export const DOMINIO = "agenda-planik.app";
+
+// Gerentes: nome usado na agenda, login que o gerente usa para entrar (exatamente assim)
+// e e-mail que recebe o aviso de pré-reserva.
+// Se mudar o login aqui, ajuste também o firestore.rules.
+export const GERENTES = {
+  Dorival: { login: "Dorival", email: "dorival.luis@planikvendas.com.br" },
+  Torres:  { login: "Torres",  email: "alexandre.torres@planikvendas.com.br" }
+};

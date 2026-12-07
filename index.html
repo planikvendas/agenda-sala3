@@ -54,6 +54,11 @@ h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0;font-weight:800}
 .ev span{color:var(--mut);white-space:nowrap}
 .ev.reuniao{background:var(--reub);border-color:var(--reu)}
 .ev.video{background:var(--vidb);border-color:var(--vid)}
+.ev.pend{background:repeating-linear-gradient(135deg,var(--reub) 0 8px,var(--bg) 8px 12px);border-color:var(--reu);border-left-style:dashed}
+.ev i{font-style:normal;font-size:11px;font-weight:700;color:var(--reu);display:block}
+.pill{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px}
+.pill.p{background:var(--reub);color:var(--reu)}.pill.c{background:var(--vidb);color:var(--vid)}
+.btn.ok{background:#1f7a4d;color:#fff;border-color:#1f7a4d}
 .nowline{position:absolute;left:0;right:0;height:2px;background:var(--bad);z-index:2;pointer-events:none}
 @media(max-width:760px){.grid{grid-template-columns:52px minmax(0,1fr)}.grid .col:not(.on),.grid .hd.dh:not(.on){display:none}.days{display:flex}}
 /* login */
@@ -101,7 +106,7 @@ input,select{min-height:44px;font-size:16px;border:1px solid var(--line);border-
     <p class="sub">Clique num horário livre para bloquear. Informe o cliente, o gerente e o corretor.</p>
   </div>
   <div style="display:grid;gap:8px;justify-items:end">
-    <div class="who"><span>Logado como <b id="whoNome"></b></span><span class="badge" id="whoAdm" hidden>Admin</span><button class="link" id="sair">Sair</button></div>
+    <div class="who"><span>Logado como <b id="whoNome"></b></span><span class="badge" id="whoAdm" hidden>Admin</span><span class="badge" id="whoGer" hidden>Gerente</span><button class="link" id="btnPend" hidden>Pré-reservas pendentes</button><button class="link" id="sair">Sair</button></div>
     <div class="now" id="now"><span class="dot"></span><span id="nowTxt">Carregando agenda…</span></div>
   </div>
 </header>
@@ -109,7 +114,7 @@ input,select{min-height:44px;font-size:16px;border:1px solid var(--line);border-
   <button class="btn" id="prev" aria-label="Semana anterior">←</button>
   <button class="btn" id="today">Hoje</button>
   <button class="btn" id="next" aria-label="Próxima semana">→</button>
-  <span class="wk" id="wk"></span>
+  <span class="wk" id="wk"></span><span style="font-size:14px;color:var(--mut)"><span class="pill p">Pré-reserva</span> aguardando o gerente · <span class="pill c">Confirmada</span></span>
   <button class="btn pri" id="novo">+ Bloquear horário</button>
   
 </div>
@@ -139,19 +144,33 @@ input,select{min-height:44px;font-size:16px;border:1px solid var(--line);border-
 <dialog id="dlgDet"><div class="dlg det">
   <h2 id="dTit"></h2>
   <p hidden><span id="dTipo"></span></p>
+  <p><span class="k">Status: </span><span id="dStatus"></span></p>
   <p><span class="k">Quando: </span><span id="dQuando"></span></p>
   <p><span class="k">Gerente: </span><span id="dGer"></span></p>
   <p><span class="k">Corretor: </span><span id="dCor"></span></p>
   <p><span class="k">Bloqueado por: </span><span id="dBy"></span></p>
   <p class="err" id="dErr"></p>
-  <div class="acts"><button class="btn del" id="dDel">Liberar horário</button><button class="btn" id="dFechar">Fechar</button></div>
+  <div class="acts"><button class="btn del" id="dDel">Liberar horário</button><button class="btn" id="dRec" hidden>Recusar</button><button class="btn ok" id="dConf" hidden>Confirmar reserva</button><button class="btn" id="dFechar">Fechar</button></div>
+</div></dialog>
+
+<dialog id="dlgOk"><div class="dlg det">
+  <h2>Pré-reserva feita</h2>
+  <p>O horário fica marcado como <b>pré-reserva</b> até o gerente confirmar. Avise o gerente agora:</p>
+  <div class="acts" style="justify-content:flex-start"><a class="btn pri" id="okMail" style="display:inline-flex;align-items:center;text-decoration:none">Enviar e-mail ao gerente</a><button class="btn" id="okFechar">Fechar</button></div>
+  <p class="k" id="okEmail" style="margin-top:10px"></p>
+</div></dialog>
+
+<dialog id="dlgPend"><div class="dlg det">
+  <h2>Pré-reservas aguardando você</h2>
+  <div id="pList" style="display:grid;gap:8px;margin:12px 0;max-height:55vh;overflow:auto"></div>
+  <div class="acts"><button class="btn" id="pFechar">Fechar</button></div>
 </div></dialog>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, ADMIN_NOME, DOMINIO } from "./config.js";
+import { getFirestore, collection, addDoc, deleteDoc, updateDoc, doc, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { firebaseConfig, ADMIN_NOME, DOMINIO, GERENTES } from "./config.js";
 
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 
@@ -168,8 +187,10 @@ const monday=d=>{const x=new Date(d);x.setDate(x.getDate()-((x.getDay()+6)%7));x
 const slug=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'.').replace(/^\.+|\.+$/g,'');
 const emailDe=nome=>`${slug(nome)}@${DOMINIO}`;
 const ADMIN_EMAIL=emailDe(ADMIN_NOME);
+const SITE=location.origin+location.pathname;
+const gerenteDoLogin=em=>Object.keys(GERENTES).find(g=>emailDe(GERENTES[g].login)===em)||null;
 
-let user=null,isAdm=false,items=[],unsub=null,cur=null;
+let user=null,isAdm=false,meuGer=null,items=[],unsub=null,cur=null;
 let wk0=monday(new Date()),dayIdx=Math.min((new Date().getDay()+6)%7,5);
 const msg=t=>{$('msg').textContent=t||''};
 
@@ -204,14 +225,15 @@ onAuthStateChanged(auth,u=>{
   user=u;
   if(unsub){unsub();unsub=null}
   if(!u){$('telaApp').hidden=true;$('telaLogin').hidden=false;return}
-  isAdm=u.email===ADMIN_EMAIL;
+  isAdm=u.email===ADMIN_EMAIL;meuGer=gerenteDoLogin(u.email);
+  $('whoGer').hidden=!meuGer;$('btnPend').hidden=!meuGer&&!isAdm;
   $('whoNome').textContent=u.displayName||u.email.split('@')[0];
   $('whoAdm').hidden=!isAdm;
   $('telaLogin').hidden=true;$('telaApp').hidden=false;
   const desde=iso(new Date(Date.now()-60*864e5));
   unsub=onSnapshot(query(collection(db,'reservas'),where('date','>=',desde)),snap=>{
-    items=snap.docs.map(d=>{const x=d.data();return{id:d.id,date:String(x.date||''),ini:+x.ini||0,fim:+x.fim||0,tipo:x.tipo==='video'?'video':'reuniao',titulo:String(x.titulo||''),gerente:String(x.gerente||''),corretor:String(x.corretor||''),by:String(x.by||''),byName:String(x.byName||'')}}).filter(i=>i.fim>i.ini);
-    msg('');render();
+    items=snap.docs.map(d=>{const x=d.data();return{id:d.id,date:String(x.date||''),ini:+x.ini||0,fim:+x.fim||0,tipo:x.tipo==='video'?'video':'reuniao',titulo:String(x.titulo||''),gerente:String(x.gerente||''),corretor:String(x.corretor||''),by:String(x.by||''),byName:String(x.byName||''),status:x.status==='confirmada'?'confirmada':(x.status==='pendente'?'pendente':'confirmada'),confPor:String(x.confirmadoPor||'')}}).filter(i=>i.fim>i.ini);
+    msg('');render();contaPend();
   },()=>msg('Não foi possível carregar a agenda. Recarregue a página.'));
   render();
 });
@@ -237,10 +259,11 @@ function render(){
     const c=cols[it.date];if(!c)return;
     const a=Math.max(it.ini,H0),b=Math.min(it.fim,H1);if(b<=a)return;
     const el=document.createElement('button');
-    el.className='ev '+it.tipo;
+    el.className='ev '+it.tipo+(it.status==='pendente'?' pend':'');
     el.style.top=((a-H0)/STEP*SLOT+2)+'px';el.style.height=((b-a)/STEP*SLOT-4)+'px';
     const t=document.createElement('b');t.textContent=it.titulo||'(sem assunto)';
     const sp=document.createElement('span');sp.textContent=`${hm(it.ini)}–${hm(it.fim)} · ${[it.corretor,it.gerente].filter(Boolean).join(' / ')}`;
+    if(it.status==='pendente'){const tag=document.createElement('i');tag.textContent='PRÉ-RESERVA';el.append(tag)}
     el.append(t,sp);el.dataset.id=it.id;c.appendChild(el);
   });
   const tc=cols[today],nm=nowMin();
@@ -290,9 +313,9 @@ $('fNovo').addEventListener('submit',async e=>{
   if(c){$('fErr').textContent=`Horário indisponível: ${c.titulo} das ${hm(c.ini)} às ${hm(c.fim)}.`;return}
   $('salvar').disabled=true;
   try{
-    await addDoc(collection(db,'reservas'),{date,ini,fim,tipo,titulo,gerente,corretor,by:user.uid,byName:user.displayName||'',criado:new Date().toISOString()});
+    await addDoc(collection(db,'reservas'),{date,ini,fim,tipo,titulo,gerente,corretor,by:user.uid,byName:user.displayName||'',status:'pendente',criado:new Date().toISOString()});
     try{localStorage.setItem('agendaPessoa',JSON.stringify({g:gerente,c:corretor}))}catch(e){}
-    $('dlgNovo').close();
+    $('dlgNovo').close();abrirAviso({date,ini,fim,titulo,gerente,corretor});
   }catch(err){$('fErr').textContent='Não foi possível salvar. Tente de novo.'}
   finally{$('salvar').disabled=false}
 });
@@ -304,6 +327,9 @@ function openDet(it){
   $('dQuando').textContent=`${DN[d.getDay()]} ${pad(d.getDate())}/${pad(d.getMonth()+1)}, ${hm(it.ini)} às ${hm(it.fim)}`;
   $('dGer').textContent=it.gerente||'—';$('dCor').textContent=it.corretor||'—';$('dBy').textContent=it.byName||'—';
   $('dErr').textContent='';
+  $('dStatus').textContent=it.status==='pendente'?'Pré-reserva, aguardando '+it.gerente:'Confirmada'+(it.confPor?' por '+it.confPor:'');
+  const podeConf=it.status==='pendente'&&(isAdm||meuGer===it.gerente);
+  $('dConf').hidden=!podeConf;$('dRec').hidden=!podeConf;
   $('dDel').hidden=!(isAdm||it.by===user.uid);
   $('dlgDet').showModal();
 }
@@ -315,6 +341,39 @@ $('dDel').onclick=async()=>{
   catch(e){$('dErr').textContent='Você só pode liberar horários que você mesmo bloqueou.'}
 };
 $('dlgDet').addEventListener('close',()=>{$('dDel').dataset.sure='';$('dDel').textContent='Liberar horário'});
+function quando(r){const d=parse(r.date);return `${DN[d.getDay()]} ${pad(d.getDate())}/${pad(d.getMonth()+1)}, ${hm(r.ini)} às ${hm(r.fim)}`}
+function abrirAviso(r){
+  const g=GERENTES[r.gerente]||{};
+  const assunto=`Pré-reserva Sala 3: ${r.titulo} - ${quando(r)}`;
+  const corpo=`Olá, ${r.gerente}!\n\nFiz uma pré-reserva da Sala 3 (videochamada) e preciso da sua confirmação:\n\nCliente: ${r.titulo}\nCorretor: ${r.corretor}\nQuando: ${quando(r)}\n\nPara confirmar, entre na agenda, clique no horário e em "Confirmar reserva":\n${SITE}\n\nObrigado!`;
+  $('okMail').href=`mailto:${g.email||''}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
+  $('okMail').textContent=`Enviar e-mail para ${r.gerente}`;
+  $('okEmail').textContent=g.email?`E-mail do gerente: ${g.email}`:'';
+  $('dlgOk').showModal();
+}
+$('okFechar').onclick=()=>$('dlgOk').close();
+async function mudarStatus(acao){
+  if(!cur)return;$('dErr').textContent='';
+  try{
+    if(acao==='conf')await updateDoc(doc(db,'reservas',cur.id),{status:'confirmada',confirmadoPor:user.displayName||'',confirmadoEm:new Date().toISOString()});
+    else await deleteDoc(doc(db,'reservas',cur.id));
+    $('dlgDet').close();
+  }catch(e){$('dErr').textContent='Só o gerente responsável pode confirmar ou recusar.'}
+}
+$('dConf').onclick=()=>mudarStatus('conf');
+$('dRec').onclick=()=>{if($('dRec').dataset.sure!=='1'){$('dRec').dataset.sure='1';$('dRec').textContent='Confirmar recusa';return}mudarStatus('rec')};
+$('dlgDet').addEventListener('close',()=>{$('dRec').dataset.sure='';$('dRec').textContent='Recusar'});
+const minhasPend=()=>items.filter(i=>i.status==='pendente'&&(isAdm||i.gerente===meuGer)).sort((a,b)=>(a.date+hm(a.ini)).localeCompare(b.date+hm(b.ini)));
+function contaPend(){const n=minhasPend().length;$('btnPend').textContent=n?`Pré-reservas pendentes (${n})`:'Pré-reservas pendentes'}
+$('btnPend').onclick=()=>{
+  const L=minhasPend();$('pList').textContent='';
+  if(!L.length)$('pList').textContent='Nenhuma pré-reserva aguardando confirmação.';
+  L.forEach(it=>{const b=document.createElement('button');b.className='btn';b.style.cssText='text-align:left;height:auto;padding:10px 12px;display:grid;gap:2px';
+    const t=document.createElement('b');t.textContent=it.titulo;const s=document.createElement('span');s.style.cssText='font-weight:400;font-size:14px;color:var(--mut)';s.textContent=`${quando(it)} · ${it.corretor} / ${it.gerente}`;
+    b.append(t,s);b.onclick=()=>{$('dlgPend').close();openDet(it)};$('pList').append(b)});
+  $('dlgPend').showModal();
+};
+$('pFechar').onclick=()=>$('dlgPend').close();
 setInterval(()=>{if(user)render()},60000);
 </script>
 </body>

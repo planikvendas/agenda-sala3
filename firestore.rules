@@ -2,37 +2,46 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Admin = login "Felipe Capuano" (nome convertido em e-mail interno).
-    // Se mudar ADMIN_NOME no config.js, ajuste este e-mail também.
     function isAdmin() {
       return request.auth != null
         && request.auth.token.email == 'felipe.capuano@agenda-planik.app';
     }
 
+    // Gerente responsável pela reserva (login "Dorival" ou "Torres")
+    function isGerenteDe(g) {
+      return request.auth != null && (
+        (g == 'Dorival' && request.auth.token.email == 'dorival@agenda-planik.app') ||
+        (g == 'Torres' && request.auth.token.email == 'torres@agenda-planik.app'));
+    }
+
     match /reservas/{id} {
-      // Qualquer pessoa logada vê a agenda
       allow read: if request.auth != null;
 
-      // Qualquer pessoa logada bloqueia horário, sempre em nome próprio
+      // Corretor faz a pré-reserva (sempre pendente, em nome próprio)
       allow create: if request.auth != null
         && request.resource.data.by == request.auth.uid
+        && request.resource.data.status == 'pendente'
         && request.resource.data.gerente in ['Dorival', 'Torres']
         && request.resource.data.tipo in ['video', 'reuniao']
         && request.resource.data.ini is int
         && request.resource.data.fim is int
         && request.resource.data.fim > request.resource.data.ini
         && request.resource.data.keys().hasOnly(
-             ['date','ini','fim','tipo','titulo','gerente','corretor','by','byName','criado']);
+             ['date','ini','fim','tipo','titulo','gerente','corretor','by','byName','status','criado']);
 
-      // Libera: o admin libera qualquer horário; os demais, só os próprios
+      // Gerente responsável (ou admin) confirma: só muda o status
+      allow update: if isAdmin()
+        || (isGerenteDe(resource.data.gerente)
+            && request.resource.data.status == 'confirmada'
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['status','confirmadoPor','confirmadoEm']));
+
+      // Libera/recusa: admin, quem bloqueou ou o gerente responsável
       allow delete: if isAdmin()
-        || (request.auth != null && resource.data.by == request.auth.uid);
-
-      // Editar reserva existente: só o admin
-      allow update: if isAdmin();
+        || (request.auth != null && resource.data.by == request.auth.uid)
+        || isGerenteDe(resource.data.gerente);
     }
 
-    // Todo o resto fica fechado
     match /{document=**} {
       allow read, write: if false;
     }
