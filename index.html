@@ -155,9 +155,9 @@ input,select{min-height:44px;font-size:16px;border:1px solid var(--line);border-
 
 <dialog id="dlgOk"><div class="dlg det">
   <h2>Pré-reserva feita</h2>
-  <p>O horário fica marcado como <b>pré-reserva</b> até o gerente confirmar. Avise o gerente agora:</p>
-  <div class="acts" style="justify-content:flex-start"><a class="btn pri" id="okMail" style="display:inline-flex;align-items:center;text-decoration:none">Enviar e-mail ao gerente</a><button class="btn" id="okFechar">Fechar</button></div>
-  <p class="k" id="okEmail" style="margin-top:10px"></p>
+  <p>O horário fica marcado como <b>pré-reserva</b> até o gerente confirmar.</p>
+  <p id="okStatus" style="font-weight:600"></p>
+  <div class="acts" style="justify-content:flex-start"><a class="btn" id="okMail" hidden style="display:inline-flex;align-items:center;text-decoration:none">Enviar e-mail manualmente</a><button class="btn pri" id="okFechar">Fechar</button></div>
 </div></dialog>
 
 <dialog id="dlgPend"><div class="dlg det">
@@ -342,14 +342,29 @@ $('dDel').onclick=async()=>{
 };
 $('dlgDet').addEventListener('close',()=>{$('dDel').dataset.sure='';$('dDel').textContent='Liberar horário'});
 function quando(r){const d=parse(r.date);return `${DN[d.getDay()]} ${pad(d.getDate())}/${pad(d.getMonth()+1)}, ${hm(r.ini)} às ${hm(r.fim)}`}
-function abrirAviso(r){
+async function abrirAviso(r){
   const g=GERENTES[r.gerente]||{};
   const assunto=`Pré-reserva Sala 3: ${r.titulo} - ${quando(r)}`;
-  const corpo=`Olá, ${r.gerente}!\n\nFiz uma pré-reserva da Sala 3 (videochamada) e preciso da sua confirmação:\n\nCliente: ${r.titulo}\nCorretor: ${r.corretor}\nQuando: ${quando(r)}\n\nPara confirmar, entre na agenda, clique no horário e em "Confirmar reserva":\n${SITE}\n\nObrigado!`;
+  const quem=user.displayName||r.corretor;
+  const corpo=`Olá, ${r.gerente}!\n\n${quem} fez uma pré-reserva da Sala 3 (videochamada) e precisa da sua confirmação:\n\nCliente: ${r.titulo}\nCorretor: ${r.corretor}\nQuando: ${quando(r)}\n\nPara confirmar, entre na agenda, clique no horário e em "Confirmar reserva":\n${SITE}`;
   $('okMail').href=`mailto:${g.email||''}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
-  $('okMail').textContent=`Enviar e-mail para ${r.gerente}`;
-  $('okEmail').textContent=g.email?`E-mail do gerente: ${g.email}`:'';
+  $('okMail').hidden=true;
+  $('okStatus').style.color='var(--mut)';$('okStatus').textContent=`Enviando e-mail para ${r.gerente}…`;
   $('dlgOk').showModal();
+  let ok=false;
+  if(g.email){
+    try{
+      const res=await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(g.email)}`,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},
+        body:JSON.stringify({_subject:assunto,_template:'table',_captcha:'false',
+          'Mensagem':`${quem} agendou uma videochamada na Sala 3 e aguarda sua confirmação.`,
+          'Cliente':r.titulo,'Corretor':r.corretor,'Quando':quando(r),'Pré-reserva feita por':quem,
+          'Para confirmar':`Entre em ${SITE}, clique no horário e em "Confirmar reserva".`})});
+      const j=await res.json().catch(()=>({}));
+      ok=res.ok&&String(j.success)!=='false';
+    }catch(e){ok=false}
+  }
+  if(ok){$('okStatus').style.color='#1f7a4d';$('okStatus').textContent=`E-mail enviado para ${r.gerente} (${g.email}).`}
+  else{$('okStatus').style.color='var(--bad)';$('okStatus').textContent=`Não foi possível enviar o e-mail automático. Avise ${r.gerente} pelo botão abaixo.`;$('okMail').hidden=false}
 }
 $('okFechar').onclick=()=>$('dlgOk').close();
 async function mudarStatus(acao){
